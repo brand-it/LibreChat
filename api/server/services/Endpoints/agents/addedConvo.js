@@ -109,6 +109,7 @@ const processAddedConvo = async ({
   toolIntentsAvailable,
   statefulSessionsAvailable,
   memoryAvailable,
+  schedulesAvailable,
   signal,
 }) => {
   const addedConvo = endpointOption.addedConvo;
@@ -225,6 +226,7 @@ const processAddedConvo = async ({
         toolIntentsAvailable,
         statefulSessionsAvailable,
         memoryAvailable,
+        schedulesAvailable,
         skillStates,
         defaultActiveOnShare,
         signal,

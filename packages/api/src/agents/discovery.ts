@@ -139,6 +139,7 @@ export interface DiscoverConnectedAgentsParams {
   /** Deployment policy for stateful workspace scopes, forwarded unchanged to every referenced agent. */
   allowedStatefulCodeEnvironments?: InitializeAgentParams['allowedStatefulCodeEnvironments'];
   memoryAvailable?: InitializeAgentParams['memoryAvailable'];
+  schedulesAvailable?: InitializeAgentParams['schedulesAvailable'];
   /**
    * Explicitly enables the authoritative ChatProject guidance/resources for
    * every discovered handoff and saved graph member. This is intentionally
@@ -318,6 +319,7 @@ async function initializeReferencedAgent(
         statefulSessionsAvailable: params.statefulSessionsAvailable,
         allowedStatefulCodeEnvironments: params.allowedStatefulCodeEnvironments,
         memoryAvailable: params.memoryAvailable,
+        schedulesAvailable: params.schedulesAvailable,
         signal: params.signal,
       },
       deps.db,

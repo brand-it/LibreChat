@@ -167,6 +167,7 @@ import { applyBackgroundToolCalls } from './background';
 import { admitCurrentFileBudget } from './files/budget';
 import { allowsFileResource } from '~/files/consumers';
 import { applyDeferredToolLoading } from './deferral';
+import { registerSchedulesTools } from './schedules';
 import { applyTurnDelivery } from './files/delivery';
 import { generateArtifactsPrompt } from '~/prompts';
 import { resolveVision } from '~/endpoints/vision';
@@ -878,6 +879,10 @@ export type InitializedAgent = Agent & {
    *  initialized config (the `memory` marker already expanded out of `tools`)
    *  rather than the raw agent document. */
   memoryToolsRegistered?: boolean;
+  /** Whether the in-chat `schedules` tool was registered for this agent — the
+   *  authoritative LibreChat-only signal of the schedules opt-in for the execution
+   *  path, mirroring `memoryToolsRegistered`. */
+  schedulesToolsRegistered?: boolean;
   /** Whether the actions capability is enabled (resolved during tool loading) */
   actionsEnabled?: boolean;
   /**
@@ -1126,6 +1131,10 @@ export interface InitializeAgentParams {
    *  configured, and the user permitted). When true and the agent lists the `memory`
    *  capability, `set_memory` + `delete_memory` are registered for the LLM. */
   memoryAvailable?: boolean;
+  /** Whether the in-chat `schedules` tool is available (the `interface.schedules`
+   *  runtime switch on AND the SCHEDULES:USE+CREATE role grant). When true and the
+   *  agent lists the `schedules` capability, the `schedules` tool is registered. */
+  schedulesAvailable?: boolean;
   /** Per-user skill active/inactive overrides for filtering the skill catalog. */
   skillStates?: Record<string, boolean>;
   /** Admin-configured default for shared skills (`true` = shared skills auto-activate). */
@@ -2653,6 +2662,25 @@ export async function initializeAgent(
     );
   }
 
+  /**
+   * Expand the `schedules` capability marker into the single in-chat `schedules`
+   * tool, mirroring the `memory` expansion above. `params.schedulesAvailable` is
+   * the full run-level gate (the `interface.schedules` runtime switch on AND the
+   * SCHEDULES role grant); the marker on `agent.tools` is the per-agent opt-in. The
+   * runtime instance is created in the tool service.
+   */
+  const agentRequestsSchedules = (agent.tools ?? []).includes(Tools.schedules);
+  const schedulesToolsRegistered = params.schedulesAvailable === true && agentRequestsSchedules;
+  if (schedulesToolsRegistered) {
+    const schedulesResult = registerSchedulesTools({ toolRegistry, toolDefinitions });
+    toolDefinitions = schedulesResult.toolDefinitions;
+    recordCapabilityToolNames(AgentCapabilities.schedules, schedulesResult.toolNames);
+  } else if (agentRequestsSchedules) {
+    logger.debug(
+      `[initializeAgent] Agent "${agent.id}" requests schedules but schedulesAvailable=${String(params.schedulesAvailable)}; skipping schedules registration.`,
+    );
+  }
+
   if (skillAuthoringAvailable) {
     const skillReadResult = registerCodeExecutionTools({
       toolRegistry,
@@ -3171,6 +3199,7 @@ export async function initializeAgent(
     accessibleMcpServerNames: resolvedAuditNames,
     baseContextTokens,
     memoryToolsRegistered: inlineMemoryRegistered,
+    schedulesToolsRegistered,
     codeEnvAvailable: effectiveCodeEnvAvailable,
     statefulCodeSessions: effectiveStatefulSessions,
     statefulCodeEnvironment,

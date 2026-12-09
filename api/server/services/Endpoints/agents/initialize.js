@@ -55,6 +55,7 @@ const {
   encodeAndFormatVideos,
   extractFileContext,
   createScheduleUpstreamTokenProviderResolver,
+  resolveSchedulesAvailability,
   initializeWithScheduledMCPBearer,
   initializeWithAuthority,
   retainScheduleMCPCompletion,
@@ -349,6 +350,15 @@ const initializeClientWithProvider = async ({
   const memoryAvailablePromise = resolveMemoryAvailability({
     enabledCapabilities,
     memoryConfig: appConfig?.memory,
+    user: req.user,
+    getRoleByName: db.getRoleByName,
+  });
+
+  /** Run-level gate for the in-chat `schedules` tool: the `interface.schedules`
+   *  runtime switch on AND the SCHEDULES:USE+CREATE role grant. The `schedules`
+   *  marker on `agent.tools` is the per-agent opt-in, expanded at initialize time. */
+  const schedulesAvailablePromise = resolveSchedulesAvailability({
+    config: appConfig,
     user: req.user,
     getRoleByName: db.getRoleByName,
   });
@@ -686,6 +696,7 @@ const initializeClientWithProvider = async ({
 
   const [
     memoryAvailable,
+    schedulesAvailable,
     accessibleSkillIds,
     editableSkillIds,
     skillCreateAllowed,
@@ -696,6 +707,7 @@ const initializeClientWithProvider = async ({
     toolRoleGrants,
   ] = await Promise.all([
     memoryAvailablePromise,
+    schedulesAvailablePromise,
     accessibleSkillIdsPromise,
     editableSkillIdsPromise,
     skillCreateAllowedPromise,
@@ -855,6 +867,7 @@ const initializeClientWithProvider = async ({
       statefulSessionsAvailable,
       allowedStatefulCodeEnvironments,
       memoryAvailable,
+      schedulesAvailable,
       skillStates,
       defaultActiveOnShare,
       manualSkills,
@@ -953,6 +966,7 @@ const initializeClientWithProvider = async ({
       statefulSessionsAvailable,
       allowedStatefulCodeEnvironments,
       memoryAvailable,
+      schedulesAvailable,
     },
     {
       getAgent: db.getAgent,
@@ -1044,6 +1058,7 @@ const initializeClientWithProvider = async ({
     toolIntentsAvailable,
     statefulSessionsAvailable,
     memoryAvailable,
+    schedulesAvailable,
     signal,
   });
 
@@ -1289,6 +1304,7 @@ const initializeClientWithProvider = async ({
         agent,
         codeExecutionAvailable: lazyCodeEnvAvailable,
         memoryAvailable,
+        schedulesAvailable,
       }),
       waitForAbort(
         subagentCodeRouting.describe(
@@ -1503,6 +1519,7 @@ const initializeClientWithProvider = async ({
             statefulSessionsAvailable,
             allowedStatefulCodeEnvironments,
             memoryAvailable,
+            schedulesAvailable,
             skillStates,
             defaultActiveOnShare,
             signal: context.signal,

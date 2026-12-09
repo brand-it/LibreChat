@@ -55,6 +55,8 @@ export interface LazyAgentHistoryResolver {
     agent: LazyHistoryAgent;
     codeExecutionAvailable: boolean;
     memoryAvailable: boolean;
+    /** Absent = the schedules tool is not available for this run. */
+    schedulesAvailable?: boolean;
   }): Promise<LazyAgentHistoryMetadata>;
 }
 
@@ -131,7 +133,7 @@ export function createLazyAgentHistoryResolver(
   };
 
   return {
-    async resolve({ agent, codeExecutionAvailable, memoryAvailable }) {
+    async resolve({ agent, codeExecutionAvailable, memoryAvailable, schedulesAvailable }) {
       const scopedSkillIds = resolveAgentScopedSkillIds({
         agent,
         accessibleSkillIds: params.accessibleSkillIds,
@@ -174,6 +176,8 @@ export function createLazyAgentHistoryResolver(
             rawMcpServerNames: historicalMcpServerNames,
             codeExecutionAvailable,
             memoryAvailable: memoryAvailable && agent.tools?.includes(Tools.memory) === true,
+            schedulesAvailable:
+              schedulesAvailable && agent.tools?.includes(Tools.schedules) === true,
             skillsAvailable: catalog.visibleCount > 0,
             skillFileAccessAvailable: catalog.activeSkills.length > 0,
             skillAuthoringAvailable,

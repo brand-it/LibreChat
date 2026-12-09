@@ -1006,6 +1006,8 @@ export enum AgentCapabilities {
   ocr = 'ocr',
   run_in_background = 'run_in_background',
   tool_intents = 'tool_intents',
+  /** In-chat schedules tool; gated by the `interface.schedules` runtime switch + SCHEDULES role grant. */
+  schedules = 'schedules',
 }
 
 export const defaultAssistantsVersion = {

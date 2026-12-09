@@ -89,6 +89,7 @@ const {
   getModelEndUsage,
   hasEntityEmbeddings,
   createGeneratedFileQueue,
+  resolveSchedulesAvailability,
 } = require('@librechat/api');
 const {
   buildSummarizationHandlers,
@@ -546,6 +547,11 @@ const executeOpenAIChatCompletion = async (envelope, { req, res }) => {
         user: req.user,
         getRoleByName: db.getRoleByName,
       });
+      const schedulesAvailable = await resolveSchedulesAvailability({
+        config: appConfig,
+        user: req.user,
+        getRoleByName: db.getRoleByName,
+      });
       /** The deployment switch AND the role grant: `initializeAgent` rebuilds
        *  `bash_tool`, `read_file` and the workspace file tools from this flag,
        *  and forwards the code-environment context to their handlers. */
@@ -627,6 +633,7 @@ const executeOpenAIChatCompletion = async (envelope, { req, res }) => {
           ),
           allowedStatefulCodeEnvironments: agentsEConfig?.statefulCodeSessions?.allowedEnvironments,
           memoryAvailable,
+          schedulesAvailable,
           skillStates,
           defaultActiveOnShare,
           manualSkills,
@@ -711,6 +718,7 @@ const executeOpenAIChatCompletion = async (envelope, { req, res }) => {
           ),
           allowedStatefulCodeEnvironments: agentsEConfig?.statefulCodeSessions?.allowedEnvironments,
           memoryAvailable,
+          schedulesAvailable,
         };
         const discoveryDeps = {
           getAgent: db.getAgent,
@@ -1025,6 +1033,7 @@ const executeOpenAIChatCompletion = async (envelope, { req, res }) => {
           req,
           userId,
           memoryAvailable,
+          schedulesAvailable,
           getFormattedMemories: db.getFormattedMemories,
           mcpManager,
           configServers,

@@ -5,6 +5,7 @@ import {
 } from '@librechat/agents';
 import type { ExtendedJsonSchema } from './schema';
 import { AskUserQuestionToolDefinition } from '~/agents/hitl/askUserQuestionTool';
+import { getSchedulesToolDefinitions } from '~/agents/schedules';
 import { geminiToolkit } from '~/tools/toolkits/gemini';
 import { oaiToolkit } from '~/tools/toolkits/oai';
 
@@ -426,6 +427,12 @@ const agentToolDefinitions: Record<string, ToolRegistryDefinition> = {
     name: AskUserQuestionToolDefinition.name,
     description: AskUserQuestionToolDefinition.description,
     schema: AskUserQuestionToolDefinition.schema as ExtendedJsonSchema,
+    toolType: 'builtin',
+  },
+  schedules: {
+    name: getSchedulesToolDefinitions()[0].name,
+    description: getSchedulesToolDefinitions()[0].description ?? '',
+    schema: getSchedulesToolDefinitions()[0].parameters as ExtendedJsonSchema,
     toolType: 'builtin',
   },
 };

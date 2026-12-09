@@ -158,6 +158,7 @@ export interface BuildHistoricalToolNamesConfig {
   rawMcpServerNames?: readonly string[];
   codeExecutionAvailable?: boolean;
   memoryAvailable?: boolean;
+  schedulesAvailable?: boolean;
   skillsAvailable?: boolean;
   skillFileAccessAvailable?: boolean;
   skillAuthoringAvailable?: boolean;
@@ -192,6 +193,7 @@ const CAPABILITY_MARKERS: ReadonlySet<string> = new Set([
   AgentCapabilities.execute_code,
   AgentCapabilities.memory,
   AgentCapabilities.skills,
+  AgentCapabilities.schedules,
 ]);
 
 /** Derives the model-facing names an unresolved lazy agent can expose without loading it. */
@@ -244,6 +246,9 @@ export function buildHistoricalToolNames(config: BuildHistoricalToolNamesConfig)
   }
   if (config.memoryAvailable === true) {
     register(AgentCapabilities.memory, ['set_memory', 'delete_memory']);
+  }
+  if (config.schedulesAvailable === true) {
+    register(AgentCapabilities.schedules, ['schedules']);
   }
   if (
     isSkillToolAvailable({

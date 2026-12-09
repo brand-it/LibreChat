@@ -20,6 +20,7 @@ const {
   findShadowedServerNames,
   isNormalizationSensitiveName,
   buildInlineMemoryTool,
+  buildSchedulesTool,
   getCodeApiAuthHeaders,
   buildImageToolContext,
   SET_MEMORY_TOOL_NAME,
@@ -77,6 +78,18 @@ const { loadAuthValues } = require('~/server/services/Tools/credentials');
 const { getMCPServerTools, checkCapability } = require('~/server/services/Config');
 const { getMCPServersRegistry } = require('~/config');
 const { getRoleByName, setMemory, deleteMemory, getFormattedMemories } = require('~/models');
+const {
+  getLimits: schedulesGetLimits,
+  fireScheduleNow: schedulesFireNow,
+  deleteScheduleForOwner: schedulesDeleteForOwner,
+} = require('~/server/services/Schedules');
+const {
+  getScheduleById: dbGetScheduleById,
+  getSchedulesByUser: dbGetSchedulesByUser,
+  getAgents: dbGetAgents,
+  getUserById: dbGetUserById,
+  generateToken: dbGenerateToken,
+} = require('~/models');
 
 /** @typedef {typeof import('@librechat/agents/langchain/tools').Tool} ToolConstructor */
 /** @typedef {import('@librechat/agents/langchain/tools').Tool} Tool */
@@ -447,6 +460,27 @@ const loadTools = async ({
           userId: user,
           memoryMethods: { setMemory, deleteMemory, getFormattedMemories },
           getRoleByName,
+        });
+      continue;
+    } else if (tool === Tools.schedules) {
+      requestedTools[tool] = () =>
+        buildSchedulesTool({
+          req: options.req,
+          agent,
+          userId: user,
+          getRoleByName,
+          service: {
+            getLimits: schedulesGetLimits,
+            fireScheduleNow: schedulesFireNow,
+            deleteScheduleForOwner: schedulesDeleteForOwner,
+          },
+          db: {
+            getScheduleById: dbGetScheduleById,
+            getSchedulesByUser: dbGetSchedulesByUser,
+            getAgents: dbGetAgents,
+            getUserById: dbGetUserById,
+            generateToken: dbGenerateToken,
+          },
         });
       continue;
     } else if (tool && mcpToolPattern.test(tool)) {
