@@ -89,6 +89,7 @@ const {
   getAgents: dbGetAgents,
   getUserById: dbGetUserById,
   generateToken: dbGenerateToken,
+  listScheduleRunHistory: dbListScheduleRunHistory,
 } = require('~/models');
 
 /** @typedef {typeof import('@librechat/agents/langchain/tools').Tool} ToolConstructor */
@@ -480,6 +481,7 @@ const loadTools = async ({
             getAgents: dbGetAgents,
             getUserById: dbGetUserById,
             generateToken: dbGenerateToken,
+            listScheduleRunHistory: dbListScheduleRunHistory,
           },
         });
       continue;

@@ -1,6 +1,6 @@
 import { Types } from 'mongoose';
 import { Tools, PermissionTypes } from 'librechat-data-provider';
-import type { ISchedule, IAgent, IUser } from '@librechat/data-schemas';
+import type { ISchedule, IAgent, IUser, IScheduleRun } from '@librechat/data-schemas';
 import type { LCToolRegistry } from '@librechat/agents';
 import type { ServerRequest } from '~/types';
 import {
@@ -109,6 +109,20 @@ function makeDeps({
     ] as unknown as IAgent[]),
     getUserById: jest.fn().mockResolvedValue(user ?? makeUser()),
     generateToken: jest.fn().mockResolvedValue('minted-jwt'),
+    listScheduleRunHistory: jest.fn().mockResolvedValue([
+      {
+        scheduleId: 'agent_sch_1',
+        scheduledFor: new Date('2026-12-10T07:00:00Z'),
+        status: 'success',
+        durationMs: 4200,
+        conversationId: 'convo-1',
+      },
+      {
+        scheduleId: 'agent_sch_1',
+        scheduledFor: new Date('2026-12-09T07:00:00Z'),
+        status: 'error',
+      },
+    ] as unknown as IScheduleRun[]),
   };
   return { service, db, selfUrl };
 }
@@ -150,6 +164,7 @@ describe('getSchedulesToolDefinitions', () => {
       'delete',
       'run_now',
       'list_agents',
+      'list_runs',
     ]);
   });
 });
@@ -274,6 +289,25 @@ describe('scheduleSummary', () => {
       hasMCPConsent: false,
     });
   });
+
+  it('surfaces lastRun when present and null when absent', () => {
+    const withLast = scheduleSummary(
+      makeSchedule({
+        lastRun: {
+          status: 'success',
+          firedAt: new Date('2026-12-10T07:00:00Z'),
+          conversationId: 'convo-1',
+        },
+      }),
+    );
+    expect(withLast.lastRun).toEqual({
+      status: 'success',
+      firedAt: '2026-12-10T07:00:00.000Z',
+      conversationId: 'convo-1',
+    });
+    const without = scheduleSummary(makeSchedule());
+    expect(without.lastRun).toBeNull();
+  });
 });
 
 describe('createSchedulesTool', () => {
@@ -289,6 +323,28 @@ describe('createSchedulesTool', () => {
       name: 'Morning',
       agent_id: 'agent_wO8H3Jbl6VXaBV2HSWq_1',
       enabled: true,
+    });
+  });
+
+  it("list_runs returns the owner's recent run history, bounded and shaped", async () => {
+    const deps = makeDeps();
+    const tool = createSchedulesTool({ userId: 'user-1', req: makeReq(), ...deps });
+    const result = JSON.parse(await tool.invoke({ action: 'list_runs' }));
+    expect(deps.db.listScheduleRunHistory).toHaveBeenCalledWith('user-1', { limit: 20 });
+    expect(result.ok).toBe(true);
+    expect(result.runs).toHaveLength(2);
+    expect(result.runs[0]).toEqual({
+      scheduleId: 'agent_sch_1',
+      scheduledFor: '2026-12-10T07:00:00.000Z',
+      status: 'success',
+      durationMs: 4200,
+      conversationId: 'convo-1',
+    });
+    // A run without durationMs/conversationId omits those keys.
+    expect(result.runs[1]).toEqual({
+      scheduleId: 'agent_sch_1',
+      scheduledFor: '2026-12-09T07:00:00.000Z',
+      status: 'error',
     });
   });
 

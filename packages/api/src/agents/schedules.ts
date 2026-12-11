@@ -27,8 +27,8 @@ import {
   scheduleCadenceSchema,
   scheduleStructuredFrequencies,
 } from 'librechat-data-provider';
+import type { IUser, IRole, ISchedule, IAgent, IScheduleRun } from '@librechat/data-schemas';
 import type { DynamicStructuredTool } from '@librechat/agents/langchain/tools';
-import type { IUser, IRole, ISchedule, IAgent } from '@librechat/data-schemas';
 import type { LCToolRegistry, LCTool } from '@librechat/agents';
 import type { ServerRequest } from '~/types';
 import { checkAccess } from '~/middleware/access';
@@ -36,6 +36,9 @@ import { getSafeErrorMetadata } from '~/utils';
 import { isEnabled } from '~/utils/common';
 
 export const SCHEDULES_TOOL_NAME = 'schedules';
+
+/** Bounded page for the model-facing run history: enough to review recent runs, small enough to stay a compact tool result. */
+export const LIST_RUNS_LIMIT = 20;
 
 export const SCHEDULES_ACTIONS = [
   'list',
@@ -45,6 +48,7 @@ export const SCHEDULES_ACTIONS = [
   'delete',
   'run_now',
   'list_agents',
+  'list_runs',
 ] as const;
 export type SchedulesAction = (typeof SCHEDULES_ACTIONS)[number];
 
@@ -73,6 +77,7 @@ export interface SchedulesToolDbDeps {
   ) => Promise<IAgent[]>;
   getUserById: (userId: string, fieldsToSelect?: string | string[] | null) => Promise<IUser | null>;
   generateToken: (user: IUser, expiresIn?: number) => Promise<string>;
+  listScheduleRunHistory: (userId: string, page: { limit: number }) => Promise<IScheduleRun[]>;
 }
 
 type GetRoleByName = (
@@ -89,7 +94,8 @@ const SCHEDULES_DESCRIPTION =
   "Manage this user's scheduled agent chats (schedules). Actions: " +
   "`list` (all of the user's schedules), `list_agents` (durable agent ids usable as `agent_id`), " +
   '`create` (name, prompt, agent_id, cadence, timezone), `enable` / `disable` (schedule_id), ' +
-  '`delete` (schedule_id), and `run_now` (fire a schedule immediately). ' +
+  '`delete` (schedule_id), `run_now` (fire a schedule immediately), and ' +
+  "`list_runs` (the user's recent schedule run history: status, duration, conversation). " +
   'A schedule runs the given `prompt` against the named agent on its `cadence`, in its `timezone`. ' +
   'Use `list_agents` first to resolve a valid `agent_id` before `create`.';
 
@@ -313,6 +319,14 @@ export function scheduleSummary(schedule: ISchedule): Record<string, unknown> {
     hasMCPConsent: schedule.mcpConsent != null,
     runCount: schedule.runCount ?? 0,
     failureCount: schedule.failureCount ?? 0,
+    lastRun:
+      schedule.lastRun != null
+        ? {
+            status: schedule.lastRun.status,
+            firedAt: new Date(schedule.lastRun.firedAt).toISOString(),
+            conversationId: schedule.lastRun.conversationId ?? null,
+          }
+        : null,
   };
 }
 
@@ -436,6 +450,20 @@ export function createSchedulesTool({
             return JSON.stringify({
               ok: true,
               schedules: schedules.map(scheduleSummary),
+            });
+          }
+
+          case 'list_runs': {
+            const runs = await db.listScheduleRunHistory(userId, { limit: LIST_RUNS_LIMIT });
+            return JSON.stringify({
+              ok: true,
+              runs: runs.map((run) => ({
+                scheduleId: run.scheduleId,
+                scheduledFor: new Date(run.scheduledFor).toISOString(),
+                status: run.status,
+                ...(run.durationMs != null && { durationMs: run.durationMs }),
+                ...(run.conversationId != null && { conversationId: run.conversationId }),
+              })),
             });
           }
 
